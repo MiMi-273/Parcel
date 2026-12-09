@@ -101,13 +101,7 @@ button.nav:hover { border-color: var(--ink); }
 /* 下部 */
 footer { position: sticky; bottom: 0; background: #fff; border-top: 1px solid var(--line); margin: 12px -14px 0; padding: 8px 14px 12px; }
 .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.actions .wide { grid-column: 1 / -1; min-height: 36px; font-size: 12px; }
 [hidden] { display: none !important; }
-
-/* スライドを整える */
-.fit { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
-.fit-head { font-weight: 600; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
-.fit .hint { margin: 0; }
 .box.i { display: flex; align-items: center; justify-content: center; color: var(--sub); }
 #status { margin: 0 0 6px; font-size: 11px; color: var(--sub); }
 #status:empty { display: none; }

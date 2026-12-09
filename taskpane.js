@@ -2,7 +2,7 @@
 Office.onReady(function () {
                                                                    
 // titleSize / bodySize: このページだけの文字サイズ (未指定なら設定欄の値)
-// counts: {} ごとの画像の枚数 (未指定なら均等に割り振る。スライドを整えるときに使う)
+// counts: {} ごとの画像の枚数 (未指定なら均等に割り振る)
                                                                                                                                                  
                                                            
                                                                                                                          
@@ -622,7 +622,7 @@ function updatePreview(p      , card             ) {
   renderTabs();   // タブの「空のページ」表示を更新
 }
 
-// 選んでいる配置候補をプレビュー枠に描く (ページの入力欄と「スライドを整える」で共通)
+// 選んでいる配置候補をプレビュー枠に描く
 function drawPreview(p      , pv             , labelEl             ) {
   const { W, H } = cfg();
   const { titleSize, bodySize } = sizesOf(p);
@@ -828,222 +828,21 @@ async function generate(onlyCurrent         ) {
   }
 }
 
-// ===== 選択中のスライドを整える =====
-// スライドにすでにある文字と図 (貼り付けた画像など) を読み取り、同じ計算で並べ直す。
-// 文字の中身や書式は変えず、位置と大きさだけを変える。
-                                                                                                
-// groups: 本文のまとまり (図をはさんで分かれる)。figs: 並べる図 (page.images と同じ順)
-                                                                                                             
-let slideFit                  = null;
-
-// 図として、縦横比を保って並べる種類
-const FIG_TYPES = ["Image", "Graphic", "Chart", "Media", "Group", "SmartArt", "Diagram", "Table", "Ole", "Model3D"];
-// 文字を持ちうる種類 (文字が空のものはそのままにする)
-const TEXT_TYPES = ["TextBox", "GeometricShape", "Placeholder", "Callout"];
-
-// 読む順 (上から、ほぼ同じ高さなら左から)
-const readingOrder = (a         , b         ) =>
-  Math.abs(a.rect.y - b.rect.y) < 12 ? a.rect.x - b.rect.x : a.rect.y - b.rect.y;
-
-const loadDataUrl = (url        ) => new Promise                  ((res, rej) => {
-  const i = new Image();
-  i.onload = () => res(i);
-  i.onerror = () => rej(new Error("画像を読み込めません"));
-  i.src = url;
-});
-
-async function readSlide() {
-  if (!inPowerPoint) { setStatus("スライドを整える機能は PowerPoint の中で開いたときだけ使えます。", true); return; }
-  setStatus("スライドを読み取り中…");
-  let shot                = null;
-  const got = await PowerPoint.run(async (context) => {
-    const sel = context.presentation.getSelectedSlides();
-    sel.load("items/id");
-    await context.sync();
-    if (!sel.items.length) throw new Error("整えるスライドを左の一覧で選んでください。");
-    const slide = sel.items[0];
-    const shapes = slide.shapes;
-    shapes.load("items/id,items/name,items/type,items/left,items/top,items/width,items/height");
-    await context.sync();
-    const all = shapes.items;
-    const typeOf = (s                  ) => String(s.type);
-
-    // プレースホルダーは、何の枠か・中身は何かを調べる (PowerPointApi 1.8。未対応なら文字として扱う)
-    const ph                                                        = {};
-    const phs = all.filter((s) => typeOf(s) === "Placeholder");
-    if (phs.length) {
-      try {
-        phs.forEach((s) => s.placeholderFormat.load("type,containedType"));
-        await context.sync();
-        phs.forEach((s) => (ph[s.id] = { type: String(s.placeholderFormat.type), contained: String(s.placeholderFormat.containedType) }));
-      } catch (e) { console.warn(e); }
-    }
-    const isFig = (s                  ) =>
-      FIG_TYPES.indexOf(typeOf(s)) >= 0 || (!!ph[s.id] && FIG_TYPES.indexOf(ph[s.id].contained) >= 0);
-    const textShapes = all.filter((s) => !isFig(s) && TEXT_TYPES.indexOf(typeOf(s)) >= 0);
-
-    // 文字と文字サイズを読む (まとめて読めなければ1つずつ。読めないものは飛ばす)
-    const texts                                                   = {};
-    const readText = async (list                    ) => {
-      const trs = list.map((s) => { const tr = s.textFrame.textRange; tr.load("text"); tr.font.load("size"); return tr; });
-      await context.sync();
-      list.forEach((s, i) => (texts[s.id] = { text: trs[i].text || "", size: trs[i].font.size || 0 }));
-    };
-    try { await readText(textShapes); }
-    catch (e) { for (const s of textShapes) { try { await readText([s]); } catch (e2) { /* 文字を持たない図形 */ } } }
-
-    // スライド全体の画像 (プレビュー用の切り抜きとスライド比の判定に使う。PowerPointApi 1.8)
-    try { const r = (slide       ).exportAsBase64(); await context.sync(); shot = r.value; } catch (e) { shot = null; }
-
-    const item = (s                  )          => {
-      const t = texts[s.id];
-      return {
-        id: s.id, name: s.name || "", ph: ph[s.id] ? ph[s.id].type : "",
-        text: t ? t.text.replace(/\r\n?|\v/g, "\n").replace(/\s+$/, "") : "",
-        size: t && t.size > 0 ? t.size : 0,
-        rect: { x: s.left, y: s.top, w: s.width, h: s.height },
-      };
-    };
-    const figs = all.filter((s) => isFig(s) && s.width > 1 && s.height > 1).map(item);
-    const textItems = textShapes.map(item).filter((t) => t.text.trim());
-    return { slideId: slide.id, figs, textItems, skipped: all.length - figs.length - textItems.length };
+// ===== PowerPoint から届く画像 (COM アドイン版のみ) =====
+// スライド上の画像を右クリック →「Parcel のページに追加」で、表示中のページの画像に加える。
+// office-bridge.js が受け取ったものを __parcelInbox にためて parcelOnEvent を呼ぶ。
+async function receiveImages(list                                  ) {
+  const files = list.map((it) => {
+    const bin = atob(it.data), a = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+    return new File([a], it.name || "スライドの画像", { type: "image/png" });
   });
-
-  // スライドの縦横比が設定と違えば設定を合わせる
-  let shotImg                          = null;
-  let note = "";
-  if (shot) {
-    shotImg = await loadDataUrl(shot.indexOf("data:") === 0 ? shot : "data:image/png;base64," + shot).catch(()                   => null);
-    if (shotImg) {
-      const a = shotImg.naturalWidth / shotImg.naturalHeight;
-      const r = Math.abs(a - 4 / 3) < 0.03 ? "4:3" : Math.abs(a - 16 / 9) < 0.03 ? "16:9" : "";
-      if (!r) note = "。スライドの縦横比が 16:9・4:3 以外のため、配置がずれることがあります";
-      else if ($("ratio").value !== r) { $("ratio").value = r; saveSettings(); note = `。設定のスライド比を ${r} に合わせました`; }
-    }
-  }
-  const { W, H } = cfg();
-
-  // タイトルを決める: Parcel で作ったタイトル → タイトルの枠 → 上の方にある1行だけの文字
-  const t = got.textItems;
-  let title = t.find((x) => x.name === "Parcel Title" || x.name === "Pragma Title") || t.find((x) => x.ph === "Title" || x.ph === "CenterTitle") || null;
-  if (!title) {
-    const top = t.slice().sort(readingOrder)[0];
-    if (top && top.rect.y < H * 0.2 && top.text.indexOf("\n") < 0 && top.text.length <= 60 && (t.length > 1 || got.figs.length > 0)) title = top;
-  }
-  const bodies = t.filter((x) => x !== title).sort(readingOrder);
-  if (!bodies.length && !got.figs.length) throw new Error("整えられる本文や図がこのスライドに見つかりませんでした。");
-
-  // 本文と図を読む順に並べ、図をはさんで本文をまとまりに分ける
-                                                  
-  const seq = bodies.map((it) => ({ it, fig: false })).concat(got.figs.map((it) => ({ it, fig: true })))
-    .sort((a, b) => readingOrder(a.it, b.it));
-  const blocks          = [];
-  for (const s of seq) {
-    const last = blocks[blocks.length - 1];
-    if (last && last.fig === s.fig) last.items.push(s.it);
-    else blocks.push({ fig: s.fig, items: [s.it] });
-  }
-  const textBlocks = blocks.filter((b) => !b.fig);
-  // 本文が図をはさんで2つ以上に分かれていれば、その順のまま上から積む ({} と同じ扱い)
-  const flow = textBlocks.length >= 2 && blocks.some((b) => b.fig);
-  const figs = flow ? ([]             ).concat(...blocks.filter((b) => b.fig).map((b) => b.items)) : got.figs.slice().sort(readingOrder);
-  const groups = flow ? textBlocks.map((b) => b.items) : bodies.length ? [bodies] : [];
-  const joinText = (items           ) => items.map((i) => i.text).join("\n");
-  const body = flow
-    ? blocks.map((b) => (b.fig ? IMAGE_MARK : joinText(b.items))).join("\n")
-    : joinText(bodies);
-  const bodySize = (bodies.find((b) => b.size > 0) || { size: 0 }).size;
-
-  const page       = {
-    id: 0, title: title ? title.text : "", body, choice: 0,
-    images: figs.map((f) => ({ name: f.name, dataUrl: "", w: f.rect.w, h: f.rect.h })),
-    titleSize: (title && title.size) || undefined,
-    bodySize: bodySize || undefined,
-    counts: flow ? blocks.filter((b) => b.fig).map((b) => b.items.length) : undefined,
-  };
-
-  // プレビュー用に、スライドの画像から各図を切り抜く
-  if (shotImg) {
-    const s = shotImg.naturalWidth / W;
-    page.images.forEach((im, i) => {
-      const r = figs[i].rect;
-      const cv = document.createElement("canvas");
-      cv.width = Math.max(1, Math.round(r.w * s));
-      cv.height = Math.max(1, Math.round(r.h * s));
-      cv.getContext("2d").drawImage(shotImg, r.x * s, r.y * s, r.w * s, r.h * s, 0, 0, cv.width, cv.height);
-      im.dataUrl = cv.toDataURL("image/png");
-    });
-  }
-
-  slideFit = { slideId: got.slideId, title, groups, figs, page };
-  showFit(true);
-  renderFit();
-  setStatus(`読み取りました: タイトル ${title ? 1 : 0}・本文 ${bodies.length}・図 ${figs.length}` +
-    (got.skipped ? `。線や空の枠など ${got.skipped} 個はそのままにします` : "") + note);
+  await addFiles(pages[cur], files);
+  renderPages();
+  setStatus(`${files.length} 枚の画像を ${cur + 1} ページ目に追加しました。`);
 }
-
-function showFit(on         ) {
-  ($("fit")               ).hidden = !on;
-  document.querySelectorAll(".pagebar, #pages, footer .actions").forEach((el) => ((el               ).hidden = on));
-  if (!on) { slideFit = null; renderPages(); }
-}
-
-function renderFit() {
-  const box = $("fit")               ;
-  drawPreview(slideFit.page, box.querySelector(".preview")               , box.querySelector(".pv-label")               );
-}
-
-async function applyFit() {
-  const f = slideFit;
-  if (!f) return;
-  const cands = candidates(f.page);
-  const c = cands[f.page.choice] || cands[0];
-  $("fit-apply").disabled = true;
-  try {
-    await PowerPoint.run(async (context) => {
-      const shapes = context.presentation.slides.getItem(f.slideId).shapes;
-      const place = (it         , r      , text         ) => {
-        const s = shapes.getItem(it.id);
-        s.left = r.x; s.top = r.y; s.width = r.w; s.height = r.h;
-        if (text) s.textFrame.wordWrap = true;
-      };
-      if (f.title && c.title) place(f.title, c.title, true);
-      // 本文の枠を、まとまりの中のテキストボックスに文字量の比で上から分ける
-      const groups = c.bodies.length === f.groups.length ? f.groups : [([]             ).concat(...f.groups)];
-      const defSize = sizesOf(f.page).bodySize;
-      c.bodies.forEach((b, gi) => {
-        const g = groups[gi] || [];
-        const need = g.map((it) => textHeight(it.text, b.rect.w, it.size || defSize));
-        const total = need.reduce((s, v) => s + v, 0) || 1;
-        let y = b.rect.y;
-        g.forEach((it, k) => {
-          const h = (b.rect.h * need[k]) / total;
-          place(it, { x: b.rect.x, y, w: b.rect.w, h }, true);
-          y += h;
-        });
-      });
-      c.images.forEach((r, i) => place(f.figs[i], r, false));
-      await context.sync();
-    });
-    showFit(false);
-    setStatus(`スライドを「${c.label}」の配置に整えました。`);
-  } finally {
-    $("fit-apply").disabled = false;
-  }
-}
-
-$("fit-read").onclick = () => readSlide().catch(showError);
-$("fit").onclick = (e            ) => {
-  const el = (e.target               ).closest("button");
-  const a = el && el.getAttribute("data-f");
-  if (!a || !slideFit) return;
-  if (a === "prev" || a === "next") {
-    const p = slideFit.page, n = candidates(p).length;
-    p.choice = (p.choice + (a === "next" ? 1 : n - 1)) % n;
-    renderFit();
-  } else if (a === "cancel") { showFit(false); setStatus(""); }
-  else if (a === "apply") applyFit().catch(showError);
-};
-
+const w = window       ;
+w.parcelOnEvent = (m     ) => { if (m && m.event === "addImages") receiveImages(m.images || []).catch(showError); };
+if (Array.isArray(w.__parcelInbox)) while (w.__parcelInbox.length) w.parcelOnEvent(w.__parcelInbox.shift());
 addPage();
 });

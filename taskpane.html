@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Parcel</title>
   <link rel="icon" href="assets/icon-32.png">
-  <link rel="stylesheet" href="taskpane.css?v=42d2c411">
+  <link rel="stylesheet" href="taskpane.css?v=5b8eba2a">
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
 </head>
 <body>
@@ -73,7 +73,7 @@
       <tr><td><code>{}</code> だけの行</td><td>画像を入れる位置</td></tr>
     </table>
     <p class="hint">‹ › で配置の候補を切り替えます。タブの番号でページを切り替え、＋で追加します。スライドは末尾に追加されます。</p>
-    <p class="hint">「選択中のスライドを整える」は、スライドにすでにある文字と画像を読み取って並べ直します。</p>
+    <p class="hint">スライド上の画像を右クリック →「Parcel のページに追加」で、表示中のページに画像を加えられます（COM アドイン版）。</p>
   </details>
 
   <nav class="pagebar">
@@ -89,27 +89,14 @@
 
   <div id="pages"></div>
 
-  <!-- 選択中のスライドを整える (読み取った後だけ表示) -->
-  <section id="fit" class="fit" hidden>
-    <div class="fit-head">選択中のスライドを整える</div>
-    <div class="preview"></div>
-    <div class="pv-head"><button class="nav" data-f="prev" title="前の配置候補">‹</button><span class="pv-label"></span><button class="nav" data-f="next" title="次の配置候補">›</button></div>
-    <p class="hint">文字の中身と書式はそのままで、位置と大きさだけを変えます。</p>
-    <div class="actions">
-      <button data-f="cancel" class="ghost">やめる</button>
-      <button id="fit-apply" data-f="apply" class="primary">この配置で整える</button>
-    </div>
-  </section>
-
   <footer>
     <p id="status"></p>
     <div class="actions">
       <button id="generate" class="ghost">このページを生成</button>
       <button id="gen-all" class="primary">全ページを生成</button>
-      <button id="fit-read" class="ghost wide">選択中のスライドを整える</button>
     </div>
   </footer>
 </main>
-<script src="taskpane.js?v=42d2c411"></script>
+<script src="taskpane.js?v=5b8eba2a"></script>
 </body>
 </html>
