@@ -1,4 +1,4 @@
-// build.js が pragma-scriptlab.yaml から生成したファイル。直接は編集しないこと。
+// build.js が parcel-scriptlab.yaml から生成したファイル。直接は編集しないこと。
 Office.onReady(function () {
                                                                    
 // titleSize / bodySize: このページだけの文字サイズ (未指定なら設定欄の値)
@@ -808,8 +808,8 @@ async function generate(onlyCurrent         ) {
         const slide = slides.items[slides.items.length - 1];
 
         const placed           = [];
-        if (c.title) placed.push(addMarkedText(slide, p.title, c.title, titleSize, true, font, "Pragma Title", TPAD));
-        c.bodies.forEach((b) => placed.push(addMarkedText(slide, b.text, b.rect, bodySize, false, font, "Pragma Body", BPAD)));
+        if (c.title) placed.push(addMarkedText(slide, p.title, c.title, titleSize, true, font, "Parcel Title", TPAD));
+        c.bodies.forEach((b) => placed.push(addMarkedText(slide, b.text, b.rect, bodySize, false, font, "Parcel Body", BPAD)));
         await context.sync();
         if (!(await applyListDetails(context, placed))) listOk = false;
 
@@ -923,9 +923,9 @@ async function readSlide() {
   }
   const { W, H } = cfg();
 
-  // タイトルを決める: Pragma で作ったタイトル → タイトルの枠 → 上の方にある1行だけの文字
+  // タイトルを決める: Parcel で作ったタイトル → タイトルの枠 → 上の方にある1行だけの文字
   const t = got.textItems;
-  let title = t.find((x) => x.name === "Pragma Title") || t.find((x) => x.ph === "Title" || x.ph === "CenterTitle") || null;
+  let title = t.find((x) => x.name === "Parcel Title" || x.name === "Pragma Title") || t.find((x) => x.ph === "Title" || x.ph === "CenterTitle") || null;
   if (!title) {
     const top = t.slice().sort(readingOrder)[0];
     if (top && top.rect.y < H * 0.2 && top.text.indexOf("\n") < 0 && top.text.length <= 60 && (t.length > 1 || got.figs.length > 0)) title = top;
