@@ -1,0 +1,115 @@
+:root {
+  --ink: #111;
+  --sub: #777;
+  --line: #ddd;
+  --soft: #f5f5f5;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: #fff; }
+main {
+  font-family: "Segoe UI", "Yu Gothic UI", "Meiryo", sans-serif;
+  font-size: 12px; color: var(--ink);
+  padding: 14px 14px 0;
+}
+
+header { border-bottom: 2px solid var(--ink); padding-bottom: 6px; margin-bottom: 10px; }
+h1 { font-size: 15px; font-weight: 600; letter-spacing: 0.08em; margin: 0; display: flex; align-items: center; gap: 8px; }
+.logo { width: 22px; height: 22px; flex: none; }
+
+/* 折りたたみパネル */
+.panel { border-bottom: 1px solid var(--line); }
+.panel summary { cursor: pointer; padding: 11px 0; font-weight: 600; list-style: none; }
+.panel summary::-webkit-details-marker { display: none; }
+.panel summary::after { content: "+"; float: right; color: var(--sub); }
+.panel[open] summary::after { content: "−"; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+.row label { display: flex; flex-direction: column; gap: 3px; color: var(--sub); font-size: 11px; }
+
+/* 設定の表: 行 = 対象, 列 = 項目 */
+.grid { width: 100%; border-collapse: collapse; margin-bottom: 10px; table-layout: fixed; }
+.grid th { font-weight: normal; color: var(--sub); font-size: 11px; text-align: left; padding: 0 0 3px; }
+.grid tr th:first-child { width: 4.2em; }
+.grid td { padding: 0 2px 4px 0; }
+.grid input { padding: 4px 5px; }
+
+.hint { color: var(--sub); font-size: 11px; margin: 0 0 10px; }
+.syntax { border-collapse: collapse; width: 100%; }
+.syntax td { padding: 3px 0; border-bottom: 1px solid var(--soft); }
+.syntax td:first-child { width: 50%; }
+code { font-family: Consolas, monospace; background: var(--soft); padding: 0 4px; }
+
+/* 入力欄 */
+input, select, textarea {
+  font: inherit; color: var(--ink); background: #fff;
+  border: 1px solid var(--line); border-radius: 0; padding: 5px 6px; width: 100%;
+  outline: none;
+}
+input, select { min-height: 32px; }
+input:focus, select:focus, textarea:focus { border-color: var(--ink); }
+textarea { resize: vertical; line-height: 1.5; }
+
+/* ボタン (押しやすいよう高さは最低 32px) */
+button { font: inherit; cursor: pointer; border-radius: 0; min-height: 32px; touch-action: manipulation; }
+button:disabled { cursor: default; opacity: 0.35; }
+button.primary { background: var(--ink); color: #fff; border: 1px solid var(--ink); padding: 0 12px; min-height: 42px; font-size: 13px; font-weight: 600; }
+button.primary:hover:not(:disabled) { background: #333; }
+button.ghost { background: #fff; color: var(--ink); border: 1px solid var(--ink); padding: 0 12px; min-height: 42px; font-size: 13px; }
+button.ghost:hover:not(:disabled) { background: var(--soft); }
+
+/* ページのタブと操作 */
+.pagebar { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.tab { min-width: 36px; min-height: 36px; background: #fff; border: 1px solid var(--line); color: var(--ink); font-size: 13px; font-weight: 600; }
+.tab:hover { border-color: var(--ink); }
+.tab.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+.tab.empty:not(.on) { color: #bbb; border-style: dashed; }
+.tab.add { border-style: dashed; color: var(--sub); font-size: 16px; font-weight: normal; }
+.page-tools { display: flex; align-items: center; gap: 4px; }
+.page-tools span { flex: 1; color: var(--sub); font-size: 11px; }
+.page-tools button { background: #fff; border: 1px solid var(--line); color: var(--ink); padding: 0 9px; font-size: 12px; }
+.page-tools button:hover:not(:disabled) { border-color: var(--ink); }
+.page-tools button[data-pa=del]:hover { background: var(--ink); color: #fff; }
+
+/* 入力欄とプレビュー */
+#pages { margin-top: 10px; }
+.card { display: flex; flex-direction: column; gap: 6px; }
+.card .title { font-weight: 600; }
+.drop { border: 1px dashed #bbb; padding: 12px 8px; min-height: 48px; justify-content: center; text-align: center; color: var(--sub); cursor: pointer; font-size: 11px; display: flex; flex-direction: column; gap: 6px; }
+.drop:hover, .drop.over { border-color: var(--ink); color: var(--ink); background: var(--soft); }
+.thumbs { display: flex; flex-wrap: wrap; gap: 4px; }
+.thumbs:empty { display: none; }
+.thumb { width: 72px; height: 54px; background: #fff center / contain no-repeat; border: 1px solid var(--line); position: relative; cursor: default; }
+.thumb button { position: absolute; top: 0; min-height: 0; width: 24px; height: 24px; background: rgba(255,255,255,0.9); border: none; font-size: 14px; padding: 0; line-height: 24px; color: var(--ink); }
+.thumb button:hover { background: var(--ink); color: #fff; }
+.thumb button[data-a=left] { left: 0; }
+.thumb button[data-a=rm] { right: 0; }
+
+.preview { position: relative; width: 100%; height: 0; background: #fff; border: 1px solid var(--ink); container-type: inline-size; overflow: hidden; }
+.box { position: absolute; overflow: hidden; white-space: pre-wrap; line-height: 1.35; }
+.box.t { font-weight: bold; }
+.box.b { color: #333; background: rgba(0,0,0,0.03); }
+.box.i { background: #ddd center / 100% 100% no-repeat; }
+.pv-head { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--sub); }
+button.nav { width: 40px; min-height: 32px; background: #fff; border: 1px solid var(--line); color: var(--ink); font-size: 18px; line-height: 1; }
+button.nav:hover { border-color: var(--ink); }
+.pv-label { flex: 1; text-align: center; }
+.em1 { font-weight: bold; }
+.em2 { font-weight: bold; color: #FF0000; }
+.para { position: relative; }
+.para .mark { position: absolute; margin-left: -1.2em; }
+
+/* 下部 */
+footer { position: sticky; bottom: 0; background: #fff; border-top: 1px solid var(--line); margin: 12px -14px 0; padding: 8px 14px 12px; }
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.actions .wide { grid-column: 1 / -1; min-height: 36px; font-size: 12px; }
+[hidden] { display: none !important; }
+
+/* スライドを整える */
+.fit { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+.fit-head { font-weight: 600; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+.fit .hint { margin: 0; }
+.box.i { display: flex; align-items: center; justify-content: center; color: var(--sub); }
+#status { margin: 0 0 6px; font-size: 11px; color: var(--sub); }
+#status:empty { display: none; }
+#status.error { color: var(--ink); font-weight: 600; }
+#status.error::before { content: "! "; }

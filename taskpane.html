@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=Edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pragma</title>
+  <link rel="icon" href="assets/icon-32.png">
+  <link rel="stylesheet" href="taskpane.css?v=c9b67d39">
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <h1>
+      <svg class="logo" viewBox="0 0 128 128" aria-hidden="true">
+        <rect width="128" height="128" rx="26" fill="#111"/>
+        <path fill="#fff" fill-rule="evenodd" d="M36 26 H92 V80 H56 V102 H36 Z M56 44 V62 H74 V44 Z"/>
+      </svg>Pragma
+    </h1>
+  </header>
+
+  <details class="panel">
+    <summary>設定</summary>
+    <div class="row">
+      <label>スライド比
+        <select id="ratio">
+          <option value="16:9">16:9</option>
+          <option value="4:3">4:3</option>
+        </select>
+      </label>
+      <label>フォント<input type="text" id="font" placeholder="テーマ既定"></label>
+    </div>
+
+    <table class="grid">
+      <tr><th></th><th>サイズ</th><th>左余白</th><th>上余白</th><th>下余白</th></tr>
+      <tr>
+        <th>タイトル</th>
+        <td><input type="number" id="titleSize" value="28" min="8" max="72"></td>
+        <td><input type="number" id="tPadL" value="0" min="0" max="72"></td>
+        <td><input type="number" id="tPadT" value="0" min="0" max="72"></td>
+        <td><input type="number" id="tPadB" value="0" min="0" max="72"></td>
+      </tr>
+      <tr>
+        <th>本文</th>
+        <td><input type="number" id="bodySize" value="18" min="8" max="48"></td>
+        <td><input type="number" id="bPadL" value="0" min="0" max="72"></td>
+        <td><input type="number" id="bPadT" value="0" min="0" max="72"></td>
+        <td><input type="number" id="bPadB" value="0" min="0" max="72"></td>
+      </tr>
+    </table>
+
+    <table class="grid">
+      <tr><th></th><th>外側</th><th>画像どうし</th><th>文字と図形</th></tr>
+      <tr>
+        <th>間隔</th>
+        <td><input type="number" id="margin" value="20" min="0" max="80"></td>
+        <td><input type="number" id="gap" value="6" min="0" max="40"></td>
+        <td><input type="number" id="textGap" value="0" min="0" max="40"></td>
+      </tr>
+    </table>
+    <p class="hint">単位はすべて pt。設定は既定値として保存され、次回も使われます。</p>
+  </details>
+
+  <details class="panel">
+    <summary>書き方</summary>
+    <table class="syntax">
+      <tr><td><code>{文字}</code></td><td>太字</td></tr>
+      <tr><td><code>{{文字}}</code></td><td>太字・赤</td></tr>
+      <tr><td><code>- </code> <code>・</code></td><td>行頭記号</td></tr>
+      <tr><td><code>1. </code></td><td>段落番号</td></tr>
+      <tr><td><code>Tab</code> / 全角空白</td><td>1段下げ</td></tr>
+      <tr><td><code>{}</code> だけの行</td><td>画像を入れる位置</td></tr>
+    </table>
+    <p class="hint">‹ › で配置の候補を切り替えます。タブの番号でページを切り替え、＋で追加します。スライドは末尾に追加されます。</p>
+    <p class="hint">「選択中のスライドを整える」は、スライドにすでにある文字と画像を読み取って並べ直します。</p>
+  </details>
+
+  <nav class="pagebar">
+    <div id="tabs" class="tabs"></div>
+    <div id="page-tools" class="page-tools">
+      <span id="page-label"></span>
+      <button id="back" data-pa="back" title="前へ移動">← 前へ</button>
+      <button id="fwd" data-pa="fwd" title="後ろへ移動">後ろへ →</button>
+      <button data-pa="dup" title="このページを複製">複製</button>
+      <button data-pa="del" title="このページを削除">削除</button>
+    </div>
+  </nav>
+
+  <div id="pages"></div>
+
+  <!-- 選択中のスライドを整える (読み取った後だけ表示) -->
+  <section id="fit" class="fit" hidden>
+    <div class="fit-head">選択中のスライドを整える</div>
+    <div class="preview"></div>
+    <div class="pv-head"><button class="nav" data-f="prev" title="前の配置候補">‹</button><span class="pv-label"></span><button class="nav" data-f="next" title="次の配置候補">›</button></div>
+    <p class="hint">文字の中身と書式はそのままで、位置と大きさだけを変えます。</p>
+    <div class="actions">
+      <button data-f="cancel" class="ghost">やめる</button>
+      <button id="fit-apply" data-f="apply" class="primary">この配置で整える</button>
+    </div>
+  </section>
+
+  <footer>
+    <p id="status"></p>
+    <div class="actions">
+      <button id="generate" class="ghost">このページを生成</button>
+      <button id="gen-all" class="primary">全ページを生成</button>
+      <button id="fit-read" class="ghost wide">選択中のスライドを整える</button>
+    </div>
+  </footer>
+</main>
+<script src="taskpane.js?v=c9b67d39"></script>
+</body>
+</html>
