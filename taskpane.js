@@ -44,14 +44,14 @@ function setStatus(msg        , isError = false) {
   $("status").textContent = msg;
   $("status").className = isError ? "error" : "";
 }
-function showError(e     ) { console.error(e); setStatus("エラー: " + (e && e.message ? e.message : e), true); }
+function showError(e     ) { console.error(e); setStatus(String(e && e.message ? e.message : e), true); }
 
 // PowerPoint の外 (ブラウザで直接開いたときなど) では requirements が無い
 const inPowerPoint = !!(Office.context && Office.context.requirements);
 if (!inPowerPoint) {
-  setStatus("PowerPoint の外で開いています。入力とプレビューはできますが、スライドの生成は PowerPoint の中でだけ動きます。");
+  setStatus("プレビューのみ");
 } else if (!Office.context.requirements.isSetSupported("PowerPointApi", "1.5")) {
-  setStatus("この PowerPoint は PowerPointApi 1.5 に未対応のため、画像の挿入先スライドを指定できない可能性があります。", true);
+  setStatus("PowerPointApi 1.5 未対応", true);
 }
 
 function cfg() {
@@ -500,8 +500,8 @@ function renderTabs() {
   bar.innerHTML = pages.map((p, i) =>
     `<button class="tab${i === cur ? " on" : ""}${isEmpty(p) ? " empty" : ""}" data-p="${i}" title="${escapeHtml(p.title || "（タイトルなし）")}">${i + 1}</button>`
   ).join("") + `<button class="tab add" data-pa="add" title="ページを追加">＋</button>`;
-  $("page-label").textContent = `${cur + 1} / ${pages.length} ページ`;
-  $("gen-all").textContent = `全 ${pages.length} ページを生成`;
+  
+  $("gen-all").textContent = `全 ${pages.length} ページ`;
   ($("back")                     ).disabled = cur === 0;
   ($("fwd")                     ).disabled = cur === pages.length - 1;
 }
@@ -533,7 +533,7 @@ function buildCard(p      , idx        )              {
     <textarea class="body" rows="4" placeholder="本文"></textarea>
     <div class="drop">
       <div class="thumbs"></div>
-      <span class="drop-hint">画像をドロップ・クリック・Ctrl+V</span>
+      <span class="drop-hint">＋ 画像</span>
       <input type="file" accept="image/*" multiple style="display:none">
     </div>
     <div class="preview"></div>
@@ -629,7 +629,7 @@ function drawPreview(p      , pv             , labelEl             ) {
   const cands = candidates(p);
   if (p.choice >= cands.length) p.choice = 0;
   const c = cands[p.choice];
-  labelEl.textContent = cands.length > 1 ? `${c.label}　${p.choice + 1} / ${cands.length}` : c.label;
+  labelEl.textContent = cands.length > 1 ? `${p.choice + 1} / ${cands.length}` : "";
   pv.style.paddingTop = (H / W) * 100 + "%";
   pv.innerHTML = "";
   const put = (r      , cls        ) => {
@@ -786,8 +786,8 @@ function insertImage(img     , r      )                {
 // onlyCurrent: true = 表示中のページだけ, false = 全ページ (空のページは飛ばす)
 async function generate(onlyCurrent         ) {
   const targets = (onlyCurrent ? [pages[cur]] : pages).filter((p) => !isEmpty(p));
-  if (!targets.length) { setStatus("タイトル・本文・画像のどれかを入れてください。", true); return; }
-  if (!inPowerPoint) { setStatus("スライドの生成は PowerPoint の中で開いたときだけ使えます。", true); return; }
+  if (!targets.length) { setStatus("入力がありません", true); return; }
+  if (!inPowerPoint) { setStatus("PowerPoint の中でのみ生成できます", true); return; }
   const { font } = cfg();
   $("generate").disabled = $("gen-all").disabled = true;
   let listOk = true;
@@ -796,7 +796,7 @@ async function generate(onlyCurrent         ) {
       const layoutId = await findBlankLayout(context);
       for (let n = 0; n < targets.length; n++) {
         const p = targets[n];
-        setStatus(`生成中… ${n + 1} / ${targets.length}`);
+        setStatus(`生成中 ${n + 1} / ${targets.length}`);
         const c = candidates(p)[p.choice] || candidates(p)[0];
         const { titleSize, bodySize } = sizesOf(p);
 
@@ -821,15 +821,15 @@ async function generate(onlyCurrent         ) {
         }
       }
     });
-    setStatus(`${targets.length} 枚のスライドを末尾に追加しました。` +
-      (listOk ? "" : "（この PowerPoint では段落番号・字下げを設定できなかったため、行頭記号のみ付けています）"));
+    setStatus(`✓ ${targets.length} 枚` +
+      (listOk ? "" : "（段落番号・字下げは未対応）"));
   } finally {
     $("generate").disabled = $("gen-all").disabled = false;
   }
 }
 
 // ===== PowerPoint から届く画像 (COM アドイン版のみ) =====
-// スライド上の画像を右クリック →「Parcel のページに追加」で、表示中のページの画像に加える。
+// スライド上の写真・図形・グループを右クリック →「Parcel のページに追加」で、表示中のページの画像に加える。
 // office-bridge.js が受け取ったものを __parcelInbox にためて parcelOnEvent を呼ぶ。
 async function receiveImages(list                                  ) {
   const files = list.map((it) => {
@@ -839,7 +839,7 @@ async function receiveImages(list                                  ) {
   });
   await addFiles(pages[cur], files);
   renderPages();
-  setStatus(`${files.length} 枚の画像を ${cur + 1} ページ目に追加しました。`);
+  setStatus(`✓ 画像 ${files.length}`);
 }
 const w = window       ;
 w.parcelOnEvent = (m     ) => { if (m && m.event === "addImages") receiveImages(m.images || []).catch(showError); };

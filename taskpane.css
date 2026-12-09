@@ -12,9 +12,6 @@ main {
   padding: 14px 14px 0;
 }
 
-header { border-bottom: 2px solid var(--ink); padding-bottom: 6px; margin-bottom: 10px; }
-h1 { font-size: 15px; font-weight: 600; letter-spacing: 0.08em; margin: 0; display: flex; align-items: center; gap: 8px; }
-.logo { width: 22px; height: 22px; flex: none; }
 
 /* 折りたたみパネル */
 .panel { border-bottom: 1px solid var(--line); }
@@ -23,7 +20,6 @@ h1 { font-size: 15px; font-weight: 600; letter-spacing: 0.08em; margin: 0; displ
 .panel summary::after { content: "+"; float: right; color: var(--sub); }
 .panel[open] summary::after { content: "−"; }
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
-.row label { display: flex; flex-direction: column; gap: 3px; color: var(--sub); font-size: 11px; }
 
 /* 設定の表: 行 = 対象, 列 = 項目 */
 .grid { width: 100%; border-collapse: collapse; margin-bottom: 10px; table-layout: fixed; }
@@ -64,7 +60,7 @@ button.ghost:hover:not(:disabled) { background: var(--soft); }
 .tab.on { background: var(--ink); border-color: var(--ink); color: #fff; }
 .tab.empty:not(.on) { color: #bbb; border-style: dashed; }
 .tab.add { border-style: dashed; color: var(--sub); font-size: 16px; font-weight: normal; }
-.page-tools { display: flex; align-items: center; gap: 4px; }
+.page-tools { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
 .page-tools span { flex: 1; color: var(--sub); font-size: 11px; }
 .page-tools button { background: #fff; border: 1px solid var(--line); color: var(--ink); padding: 0 9px; font-size: 12px; }
 .page-tools button:hover:not(:disabled) { border-color: var(--ink); }

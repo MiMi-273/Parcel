@@ -6,34 +6,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Parcel</title>
   <link rel="icon" href="assets/icon-32.png">
-  <link rel="stylesheet" href="taskpane.css?v=5b8eba2a">
+  <link rel="stylesheet" href="taskpane.css?v=dec98262">
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
 </head>
 <body>
 <main>
-  <header>
-    <h1>
-      <svg class="logo" viewBox="0 0 128 128" aria-hidden="true">
-        <rect width="128" height="128" rx="26" fill="#111"/>
-        <path fill="#fff" fill-rule="evenodd" d="M36 26 H92 V80 H56 V102 H36 Z M56 44 V62 H74 V44 Z"/>
-      </svg>Parcel
-    </h1>
-  </header>
-
   <details class="panel">
     <summary>設定</summary>
     <div class="row">
-      <label>スライド比
-        <select id="ratio">
-          <option value="16:9">16:9</option>
-          <option value="4:3">4:3</option>
-        </select>
-      </label>
-      <label>フォント<input type="text" id="font" placeholder="テーマ既定"></label>
+      <select id="ratio" title="スライド比">
+        <option value="16:9">16:9</option>
+        <option value="4:3">4:3</option>
+      </select>
+      <input type="text" id="font" placeholder="フォント" title="フォント (空欄でテーマ既定)">
     </div>
 
-    <table class="grid">
-      <tr><th></th><th>サイズ</th><th>左余白</th><th>上余白</th><th>下余白</th></tr>
+    <table class="grid" title="単位 pt">
+      <tr><th></th><th>サイズ</th><th>左</th><th>上</th><th>下</th></tr>
       <tr>
         <th>タイトル</th>
         <td><input type="number" id="titleSize" value="28" min="8" max="72"></td>
@@ -50,8 +39,8 @@
       </tr>
     </table>
 
-    <table class="grid">
-      <tr><th></th><th>外側</th><th>画像どうし</th><th>文字と図形</th></tr>
+    <table class="grid" title="単位 pt">
+      <tr><th></th><th>外側</th><th>画像間</th><th>文字間</th></tr>
       <tr>
         <th>間隔</th>
         <td><input type="number" id="margin" value="20" min="0" max="80"></td>
@@ -59,7 +48,6 @@
         <td><input type="number" id="textGap" value="0" min="0" max="40"></td>
       </tr>
     </table>
-    <p class="hint">単位はすべて pt。設定は既定値として保存され、次回も使われます。</p>
   </details>
 
   <details class="panel">
@@ -70,20 +58,18 @@
       <tr><td><code>- </code> <code>・</code></td><td>行頭記号</td></tr>
       <tr><td><code>1. </code></td><td>段落番号</td></tr>
       <tr><td><code>Tab</code> / 全角空白</td><td>1段下げ</td></tr>
-      <tr><td><code>{}</code> だけの行</td><td>画像を入れる位置</td></tr>
+      <tr><td><code>{}</code> だけの行</td><td>画像の位置</td></tr>
+      <tr><td>図を右クリック</td><td>画像に追加</td></tr>
     </table>
-    <p class="hint">‹ › で配置の候補を切り替えます。タブの番号でページを切り替え、＋で追加します。スライドは末尾に追加されます。</p>
-    <p class="hint">スライド上の画像を右クリック →「Parcel のページに追加」で、表示中のページに画像を加えられます（COM アドイン版）。</p>
   </details>
 
   <nav class="pagebar">
     <div id="tabs" class="tabs"></div>
     <div id="page-tools" class="page-tools">
-      <span id="page-label"></span>
-      <button id="back" data-pa="back" title="前へ移動">← 前へ</button>
-      <button id="fwd" data-pa="fwd" title="後ろへ移動">後ろへ →</button>
-      <button data-pa="dup" title="このページを複製">複製</button>
-      <button data-pa="del" title="このページを削除">削除</button>
+      <button id="back" data-pa="back" title="前へ移動">←</button>
+      <button id="fwd" data-pa="fwd" title="後ろへ移動">→</button>
+      <button data-pa="dup" title="複製">複製</button>
+      <button data-pa="del" title="削除">削除</button>
     </div>
   </nav>
 
@@ -92,11 +78,11 @@
   <footer>
     <p id="status"></p>
     <div class="actions">
-      <button id="generate" class="ghost">このページを生成</button>
-      <button id="gen-all" class="primary">全ページを生成</button>
+      <button id="generate" class="ghost" title="表示中のページをスライドの末尾に追加">生成</button>
+      <button id="gen-all" class="primary" title="すべてのページをスライドの末尾に追加">全ページ</button>
     </div>
   </footer>
 </main>
-<script src="taskpane.js?v=5b8eba2a"></script>
+<script src="taskpane.js?v=dec98262"></script>
 </body>
 </html>
