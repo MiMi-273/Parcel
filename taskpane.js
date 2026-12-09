@@ -25,20 +25,42 @@ $("gen-all").onclick = () => generate(false).catch(showError);
 // 設定欄の値はこのブラウザに保存し、次回 Run したときにも既定値として使う
 const SETTINGS_KEY = "autoLayoutSlides.settings";   // 旧名のまま (変えると保存済みの既定値が消えるため)
 const SETTING_IDS = ["ratio", "titleSize", "bodySize", "font", "margin", "gap", "textGap",
-  "tPadL", "tPadT", "tPadB", "bPadL", "bPadT", "bPadB"];
+  "tPadL", "tPadT", "tPadB", "bPadL", "bPadT", "bPadB",
+  "e1B", "e1I", "e1U", "e1C", "e1Col", "e2B", "e2I", "e2U", "e2C", "e2Col"];
+// チェックボックスは checked、それ以外は value を保存する
+const isCheck = (el                  ) => el.type === "checkbox";
 function loadSettings() {
   try {
     const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
-    SETTING_IDS.forEach((id) => { if (saved[id] !== undefined) $(id).value = saved[id]; });
+    SETTING_IDS.forEach((id) => {
+      if (saved[id] === undefined) return;
+      if (isCheck($(id))) $(id).checked = saved[id] === true || saved[id] === "true"; else $(id).value = saved[id];
+    });
   } catch (e) { /* 保存値が壊れていれば初期値のまま */ }
 }
 function saveSettings() {
-  const v                          = {};
-  SETTING_IDS.forEach((id) => (v[id] = $(id).value));
+  const v                       = {};
+  SETTING_IDS.forEach((id) => (v[id] = isCheck($(id)) ? $(id).checked : $(id).value));
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(v)); } catch (e) { /* 保存できない環境 */ }
 }
 loadSettings();
-SETTING_IDS.forEach((id) => ($(id).onchange = () => { saveSettings(); renderPages(); }));
+SETTING_IDS.forEach((id) => ($(id).onchange = () => { saveSettings(); applyEmphasisCss(); renderPages(); }));
+
+// 強調 ({文字} = 1, {{文字}} = 2) の見た目。チェックした項目だけを、元の書式に足す
+                                                                                             
+function emphasis(level        )           {
+  const k = "e" + (level >= 2 ? 2 : 1);
+  return { bold: $(k + "B").checked, italic: $(k + "I").checked, underline: $(k + "U").checked, color: $(k + "C").checked ? $(k + "Col").value : null };
+}
+function applyEmphasisCss() {
+  let el = document.getElementById("em-style");
+  if (!el) { el = document.createElement("style"); el.id = "em-style"; document.head.appendChild(el); }
+  el.textContent = [1, 2].map((lv) => {
+    const e = emphasis(lv);
+    return `.em${lv}{${e.bold ? "font-weight:bold;" : ""}${e.italic ? "font-style:italic;" : ""}${e.underline ? "text-decoration:underline;" : ""}${e.color ? `color:${e.color};` : ""}}`;
+  }).join("\n");
+}
+applyEmphasisCss();
 
 function setStatus(msg        , isError = false) {
   $("status").textContent = msg;
@@ -94,14 +116,13 @@ function textHeight(text        , w        , size        )         {
 }
 
 // ===== 記法 =====
-// {文字}   → 重要度1 (太字)
-// {{文字}} → 重要度2 (太字・赤)
+// {文字}   → 強調1 (既定は太字)
+// {{文字}} → 強調2 (既定は太字・赤)。見た目は設定欄で変えられる
 // 行頭の「- 」「・」「• 」→ 行頭記号、「1. 」「1) 」→ 段落番号
 // 行頭の字下げ (Tab / 全角スペース / 半角スペース2つ) 1つごとに 1 段下げる
 // {} だけの行 → 画像を入れる位置
                                                             
                                                                                                  
-const EMPHASIS_RED = "#FF0000";
 const IMAGE_MARK = "{}";
 const BULLET_RE = /^([ \t　]*)(?:([-•]|\d+[.)．）])[ \t　]+|(・)[ \t　]*)/;
 
@@ -738,9 +759,11 @@ function addMarkedText(slide                  , text        , r      , size     
   styleText(shape, size, bold, font, name, pad);
   const tr = shape.textFrame.textRange;
   for (const run of runs) {
-    const f = tr.getSubstring(run.start, run.length).font;
-    f.bold = true;
-    if (run.level >= 2) f.color = EMPHASIS_RED;
+    const e = emphasis(run.level), f = tr.getSubstring(run.start, run.length).font;
+    if (e.bold) f.bold = true;
+    if (e.italic) f.italic = true;
+    if (e.underline) (f       ).underline = "Single";
+    if (e.color) f.color = e.color;
   }
   // 行頭記号の表示 (PowerPointApi 1.4)
   for (const p of paras) {

@@ -27,6 +27,10 @@ main {
 .grid tr th:first-child { width: 4.2em; }
 .grid td { padding: 0 2px 4px 0; }
 .grid input { padding: 4px 5px; }
+.grid.emph td { vertical-align: middle; }
+.grid.emph td:last-child { display: flex; align-items: center; gap: 4px; }
+.grid input[type=checkbox] { width: 18px; height: 18px; min-height: 0; margin: 0; padding: 0; accent-color: var(--ink); }
+.grid input[type=color] { width: 40px; min-height: 26px; height: 26px; padding: 1px; }
 
 .hint { color: var(--sub); font-size: 11px; margin: 0 0 10px; }
 .syntax { border-collapse: collapse; width: 100%; }
@@ -89,8 +93,6 @@ button.ghost:hover:not(:disabled) { background: var(--soft); }
 button.nav { width: 40px; min-height: 32px; background: #fff; border: 1px solid var(--line); color: var(--ink); font-size: 18px; line-height: 1; }
 button.nav:hover { border-color: var(--ink); }
 .pv-label { flex: 1; text-align: center; }
-.em1 { font-weight: bold; }
-.em2 { font-weight: bold; color: #FF0000; }
 .para { position: relative; }
 .para .mark { position: absolute; margin-left: -1.2em; }
 
