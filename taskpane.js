@@ -1,9 +1,11 @@
 // build.js が parcel-scriptlab.yaml から生成したファイル。直接は編集しないこと。
 Office.onReady(function () {
-                                                                   
+// nw: 縮尺固定で使う元の幅 (ファイルは画素数、スライドの図形は pt×4/3)
+                                                                                
 // titleSize / bodySize: このページだけの文字サイズ (未指定なら設定欄の値)
 // counts: {} ごとの画像の枚数 (未指定なら均等に割り振る)
-                                                                                                                                                 
+// fixScale: 画像どうしの縮尺をそろえる (元の大きさの比を保つ)
+                                                                                                                                                                     
                                                            
                                                                                                                          
 
@@ -103,25 +105,40 @@ function sizesOf(p      ) {
 
 // ===== レイアウト計算 =====
 
-// 本文の必要な高さの概算 (全角=1文字, 半角=0.55文字)
+// 本文 (記法つき) の必要な高さの概算 (全角=1文字, 半角=0.55文字)。{文字,10} の大きさも数える
 function textHeight(text        , w        , size        )         {
-  const cpl = Math.max(1, Math.floor((w - BPAD.l - TEXT_PAD) / size));
-  let lines = 0;
-  for (const para of text.split("\n")) {
-    let len = 0;
-    for (const ch of para) len += /[\x00-\x7F]/.test(ch) ? 0.55 : 1;
-    lines += Math.max(1, Math.ceil(len / cpl));
+  const { plain, runs, paras } = parseMarkup(text);
+  const lineW = Math.max(1, Math.floor((w - BPAD.l - TEXT_PAD) / size)) * size;
+  let h = 0;
+  for (const p of paras) {
+    let len = 0, top = size;
+    for (let i = p.start; i < p.start + p.length; i++) {
+      const r = runs.find((q) => q.size && i >= q.start && i < q.start + q.length);
+      const sz = r ? r.size : size;
+      if (sz > top) top = sz;
+      len += (/[\x00-\x7F]/.test(plain[i]) ? 0.55 : 1) * sz;
+    }
+    h += Math.max(1, Math.ceil(len / lineW)) * top * 1.35;
   }
-  return lines * size * 1.35 + TEXT_PAD + BPAD.t + BPAD.b;
+  return h + TEXT_PAD + BPAD.t + BPAD.b;
+}
+
+// 記法の中で一番大きい文字サイズ (タイトルの高さに使う)
+function maxRunSize(text        , size        )         {
+  return parseMarkup(text).runs.reduce((m, r) => Math.max(m, r.size || 0), size);
 }
 
 // ===== 記法 =====
 // {文字}   → 強調1 (既定は太字)
 // {{文字}} → 強調2 (既定は太字・赤)。見た目は設定欄で変えられる
+// 末尾に「,数字」を付けると文字サイズ (pt) の指定。このときは括弧の数が1つずれる:
+//   {文字,10} → 10pt   {{文字,10}} → 強調1 + 10pt   {{{文字,10}}} → 強調2 + 10pt
 // 行頭の「- 」「・」「• 」→ 行頭記号、「1. 」「1) 」→ 段落番号
 // 行頭の字下げ (Tab / 全角スペース / 半角スペース2つ) 1つごとに 1 段下げる
 // {} だけの行 → 画像を入れる位置
-                                                            
+// level: 0 = 強調なし (サイズだけ), 1 = 強調1, 2 = 強調2
+                                                                           
+const SIZE_RE = /^(.*?)\s*[,，]\s*(\d+(?:\.\d+)?)\s*$/;
                                                                                                  
 const IMAGE_MARK = "{}";
 const BULLET_RE = /^([ \t　]*)(?:([-•]|\d+[.)．）])[ \t　]+|(・)[ \t　]*)/;
@@ -136,7 +153,7 @@ function indentOf(s        )         {
 }
 
 function parseMarkup(text        )                                                {
-  const re = /\{\{([^}\n]+?)\}\}|\{([^{}\n]+?)\}/g;
+  const re = /\{\{\{([^{}\n]+?)\}\}\}|\{\{([^{}\n]+?)\}\}|\{([^{}\n]+?)\}/g;
   let plain = "";
   const runs        = [];
   const paras         = [];
@@ -154,8 +171,16 @@ function parseMarkup(text        )                                              
     re.lastIndex = 0;
     while ((m = re.exec(line))) {
       plain += line.substring(last, m.index);
-      const inner = m[1] !== undefined ? m[1] : m[2];
-      runs.push({ start: plain.length, length: inner.length, level: m[1] !== undefined ? 2 : 1 });
+      const braces = m[1] !== undefined ? 3 : m[2] !== undefined ? 2 : 1;
+      let inner = m[1] !== undefined ? m[1] : m[2] !== undefined ? m[2] : m[3];
+      const sm = SIZE_RE.exec(inner);
+      const size = sm ? Number(sm[2]) : 0;
+      if (sm && sm[1] && size >= 1 && size <= 400) {
+        inner = sm[1];
+        runs.push({ start: plain.length, length: inner.length, level: braces - 1, size });
+      } else {
+        runs.push({ start: plain.length, length: inner.length, level: braces >= 2 ? 2 : 1 });
+      }
       plain += inner;
       last = re.lastIndex;
     }
@@ -170,7 +195,7 @@ function escapeHtml(s        )         {
 }
 
 // プレビュー用 HTML: 段落ごとに行頭記号・字下げ・強調を付ける
-function markupHtml(text        )         {
+function markupHtml(text        , W        )         {
   const { plain, runs, paras } = parseMarkup(text);
   const counters           = [];
   return paras.map((p) => {
@@ -179,7 +204,9 @@ function markupHtml(text        )         {
     for (const r of runs) {
       if (r.start < p.start || r.start >= end) continue;
       html += escapeHtml(plain.substring(pos, r.start));
-      html += `<span class="em${r.level}">${escapeHtml(plain.substr(r.start, r.length))}</span>`;
+      const cls = r.level ? ` class="em${r.level}"` : "";
+      const st = r.size ? ` style="font-size:${(r.size / W) * 100}cqw"` : "";
+      html += `<span${cls}${st}>${escapeHtml(plain.substr(r.start, r.length))}</span>`;
       pos = r.start + r.length;
     }
     html += escapeHtml(plain.substring(pos, end)) || "&nbsp;";
@@ -210,10 +237,12 @@ function compositions(n        )             {
 }
 
 // 段ごとに高さをそろえ、縦横比を保ったまま枠いっぱいに並べる (vertical=true なら列で並べる)
-function arrange(aspects          , box      , sizes          , vertical         )                {
+// nat (縮尺固定のとき): 各画像の元の幅。全部を同じ倍率で縮め、元の大きさの比を保つ
+function arrange(aspects          , box      , sizes          , vertical         , nat                  )                {
   const a = vertical ? aspects.map((x) => 1 / x) : aspects;
   const W = vertical ? box.h : box.w;
   const H = vertical ? box.w : box.h;
+  if (nat) return arrangeFixed(a, nat.map((v, i) => (vertical ? v / aspects[i] : v)), box, sizes, vertical, W, H);
   const rows                                   = [];
   let idx = 0;
   for (const k of sizes) {
@@ -247,6 +276,32 @@ function arrange(aspects          , box      , sizes          , vertical        
   return rects;
 }
 
+// 縮尺固定の並べ方: 段の中では上下中央、倍率は全画像で共通 (段の幅と全体の高さの両方に収まる最大)
+// a / nw は並べる向きに直した縦横比と元の幅
+function arrangeFixed(a          , nw          , box      , sizes          , vertical         , W        , H        )                {
+  const rows             = [];
+  let idx = 0;
+  for (const k of sizes) { rows.push(Array.from({ length: k }, (_, j) => idx + j)); idx += k; }
+  const rowH = rows.map((items) => Math.max(...items.map((i) => nw[i] / a[i])));
+  const sumH = rowH.reduce((s, v) => s + v, 0);
+  let k = (H - GAP * (rows.length - 1)) / sumH;
+  for (const items of rows) k = Math.min(k, (W - GAP * (items.length - 1)) / items.reduce((s, i) => s + nw[i], 0));
+  if (!(k > 0)) return null;
+  const rects         = new Array(a.length);
+  let y = (H - (sumH * k + GAP * (rows.length - 1))) / 2;
+  rows.forEach((items, ri) => {
+    const rh = rowH[ri] * k;
+    let x = (W - (items.reduce((s, i) => s + nw[i] * k, 0) + GAP * (items.length - 1))) / 2;
+    for (const i of items) {
+      const w = nw[i] * k, h = w / a[i], yy = y + (rh - h) / 2;
+      rects[i] = vertical ? { x: box.x + yy, y: box.y + x, w: h, h: w } : { x: box.x + x, y: box.y + yy, w, h };
+      x += w + GAP;
+    }
+    y += rh + GAP;
+  });
+  return rects;
+}
+
 function arrangeLabel(sizes          , vertical         )         {
   if (sizes.length === 1 && sizes[0] === 1) return "1枚";
   if (sizes.length === 1) return vertical ? "縦並び" : "横並び";
@@ -257,19 +312,20 @@ function arrangeLabel(sizes          , vertical         )         {
                                                            
 
 // 枠の中での画像の並べ方を全部試し、点数順に返す (refSize: 割合を計る基準の面積)
-function arrangements(aspects          , box      , refSize        )        {
+// 点数はほぼ画像の合計面積。大きさのそろい具合は同じくらいの面積どうしの決め手にだけ使う
+function arrangements(aspects          , box      , refSize        , nat                  )        {
   const out        = [];
   if (box.w < 40 || box.h < 40) return out;
   const n = aspects.length;
   for (const sizes of compositions(n)) {
     for (const vertical of [false, true]) {
       if (n === 1 && vertical) continue;
-      const rects = arrange(aspects, box, sizes, vertical);
+      const rects = arrange(aspects, box, sizes, vertical, nat);
       if (!rects) continue;
       const areas = rects.map((r) => r.w * r.h);
       const coverage = areas.reduce((s, v) => s + v, 0) / refSize;   // 画像が占める割合
       const balance = Math.min(...areas) / Math.max(...areas);        // 画像サイズのそろい具合
-      out.push({ rects, score: coverage * (0.7 + 0.3 * balance), label: arrangeLabel(sizes, vertical) });
+      out.push({ rects, score: nat ? coverage : coverage * (0.92 + 0.08 * balance), label: arrangeLabel(sizes, vertical) });
     }
   }
   out.sort((x, y) => y.score - x.score);
@@ -297,13 +353,24 @@ function splitBody(body        )        {
   return segs;
 }
 
-// 画像全体の点数: 占める面積が大きく、大きさがそろっているほど高い
-// {} が複数あるときは、1か所だけ極端に小さくならないよう、そろい具合を重く見る
-function scoreRects(rects        , refSize        )         {
+// 画像全体の点数: 占める面積が大きいほど高い
+// {} が複数あるときは、1か所だけ極端に小さくならないよう、そろい具合も少し見る (縮尺固定なら面積だけ)
+function scoreRects(rects        , refSize        , fixed = false)         {
   const areas = rects.map((r) => r.w * r.h);
   const coverage = areas.reduce((s, v) => s + v, 0) / refSize;
   const balance = Math.min(...areas) / Math.max(...areas);
-  return coverage * Math.sqrt(balance);
+  return fixed ? coverage : coverage * Math.pow(balance, 0.25);
+}
+
+// 縮尺固定で {} が複数あるとき、ブロックごとの倍率を一番小さいものにそろえる (左右は中央、上は 0 基準)
+function unifyScale(chosen       , natGroups                   , cx        )           {
+  if (!natGroups) return chosen.map((a) => a.rects);
+  const ks = chosen.map((a, i) => a.rects[0].w / natGroups[i][0]);
+  const kmin = Math.min(...ks);
+  return chosen.map((a, i) => {
+    const f = kmin / ks[i];
+    return a.rects.map((q) => ({ x: cx + (q.x - cx) * f, y: q.y * f, w: q.w * f, h: q.h * f }));
+  });
 }
 
 // {} が複数あるとき、画像用の高さの配分案 (3か所までは 1/8 刻みで全通り)
@@ -333,7 +400,7 @@ function flowCandidates(p      , segs       , titleR             , area      , b
   const blocks = items.filter((s) => s.kind === "img")            ;
 
   // 文章の高さを先に確保し、残りを画像に回す (足りなければ文章側を詰めて減点)
-  const need = texts.map((t) => textHeight(parseMarkup(t.text).plain, area.w, bodySize));
+  const need = texts.map((t) => textHeight(t.text, area.w, bodySize));
   const gaps = TGAP * (items.length - 1);
   const textTotal = need.reduce((s, v) => s + v, 0);
   const room = area.h - gaps - 60 * blocks.length;
@@ -342,17 +409,24 @@ function flowCandidates(p      , segs       , titleR             , area      , b
 
   const aspects = p.images.map((im) => im.w / im.h);
   const refSize = area.w * area.h;
+  const nat = natOf(p);
   const groups             = [];
+  const natGroups                    = nat ? [] : null;
   let start = 0;
-  for (const b of blocks) { groups.push(aspects.slice(start, start + b.count)); start += b.count; }
+  for (const b of blocks) {
+    groups.push(aspects.slice(start, start + b.count));
+    if (natGroups) natGroups.push(nat.slice(start, start + b.count));
+    start += b.count;
+  }
+  const cx = area.x + area.w / 2;
 
   // 画像に回す高さを {} ごとにどう配分するかを試し、全体の点数が最も高いものを使う
   let blockArrs                 = null;
   let bestScore = -Infinity;
   for (const w of splitWeights(blocks.map((b) => b.count))) {
-    const arrs = groups.map((g, i) => arrangements(g, { x: area.x, y: 0, w: area.w, h: imgTotal * w[i] }, refSize));
+    const arrs = groups.map((g, i) => arrangements(g, { x: area.x, y: 0, w: area.w, h: imgTotal * w[i] }, refSize, natGroups && natGroups[i]));
     if (arrs.some((a) => a.length === 0)) continue;
-    const s = scoreRects(([]          ).concat(...arrs.map((a) => a[0].rects)), refSize);
+    const s = scoreRects(([]          ).concat(...unifyScale(arrs.map((a) => a[0]), natGroups, cx)), refSize, !!nat);
     if (s > bestScore) { bestScore = s; blockArrs = arrs; }
   }
   if (!blockArrs) return [];
@@ -366,17 +440,18 @@ function flowCandidates(p      , segs       , titleR             , area      , b
     // 1) 各要素の高さを決める (画像は上下の余白を詰めた高さ)
                                                                              
     const placed          = [];
+    const chosen = blockArrs.map((arrs) => arrs[Math.min(r, arrs.length - 1)]);
+    const scaled = unifyScale(chosen, natGroups, cx);
     let ti = 0, bi = 0;
     for (const s of items) {
       if (s.kind === "text") {
         placed.push({ h: need[ti++] * tScale, text: s.text });
       } else {
-        const arrs = blockArrs[bi++];
-        const a = arrs[Math.min(r, arrs.length - 1)];
-        const minY = Math.min(...a.rects.map((q) => q.y));
-        const maxY = Math.max(...a.rects.map((q) => q.y + q.h));
-        placed.push({ h: maxY - minY, rects: a.rects, minY });
-        labels.push(a.label);
+        const rects = scaled[bi];
+        const minY = Math.min(...rects.map((q) => q.y));
+        const maxY = Math.max(...rects.map((q) => q.y + q.h));
+        placed.push({ h: maxY - minY, rects, minY });
+        labels.push(chosen[bi++].label);
       }
     }
     // 2) 文章と画像を「文字と図形の間隔」で詰めて上から積む (余りは下に残す)
@@ -387,10 +462,16 @@ function flowCandidates(p      , segs       , titleR             , area      , b
       else for (const im of q.rects) images.push({ x: im.x, y: im.y - q.minY + y, w: im.w, h: im.h });
       y += q.h + gap;
     }
-    out.push({ label: "本文に挿入: " + labels.join("・"), title: titleR, bodies, images, score: scoreRects(images, refSize) - (1 - tScale) * 0.8 });
+    out.push({ label: "本文に挿入: " + labels.join("・"), title: titleR, bodies, images, score: scoreRects(images, refSize, !!nat) - (1 - tScale) * 0.8 });
   }
+  out.sort((x, y) => y.score - x.score);
   const seen                           = {};
   return out.filter((c) => (seen[c.label] ? false : (seen[c.label] = true)));
+}
+
+// 縮尺固定なら各画像の元の幅、そうでなければ null
+function natOf(p      )                  {
+  return p.fixScale && p.images.length > 1 ? p.images.map((im) => im.nw || im.w) : null;
 }
 
 const TITLE_TOP = (0.4 / 2.54) * 72;   // タイトルの縦位置 0.4 cm (pt に換算)
@@ -403,7 +484,7 @@ function candidates(p      )         {
   let top = Math.round(M * 0.7);
   let titleR              = null;
   if (p.title.trim()) {
-    const th = titleSize * 1.3 + TEXT_PAD + TPAD.t + TPAD.b;
+    const th = maxRunSize(p.title, titleSize) * 1.3 + TEXT_PAD + TPAD.t + TPAD.b;
     titleR = { x: M, y: TITLE_TOP, w: W - 2 * M, h: th };
     top = TITLE_TOP + th + TGAP;
   }
@@ -419,7 +500,6 @@ function candidates(p      )         {
 
   const body = (segs.filter((s) => s.kind === "text")             ).map((s) => s.text).join("\n");
   const hasBody = !!body.trim();
-  const bodyText = parseMarkup(body).plain;
 
   if (n === 0) {
     return [{ label: hasBody ? "テキストのみ" : "タイトルのみ", title: titleR, bodies: hasBody ? [{ rect: area, text: body }] : [], images: [], score: 1 }];
@@ -432,13 +512,18 @@ function candidates(p      )         {
   if (!hasBody) {
     splits.push({ side: "none", body: null, img: area, penalty: 0 });
   } else {
-    const need = textHeight(bodyText, area.w, bodySize);
+    const need = textHeight(body, area.w, bodySize);
     const bh = Math.max(bodySize * 1.35 + TEXT_PAD + BPAD.t + BPAD.b, Math.min(need, area.h * 0.45));
     const pen = need > bh ? (need - bh) / need : 0;
     const rest = area.h - bh - TGAP;
     splits.push({ side: "top", body: { x: area.x, y: area.y, w: area.w, h: bh }, img: { x: area.x, y: area.y + bh + TGAP, w: area.w, h: rest }, penalty: pen });
     splits.push({ side: "bottom", body: { x: area.x, y: area.y + area.h - bh, w: area.w, h: bh }, img: { x: area.x, y: area.y, w: area.w, h: rest }, penalty: pen + 0.01 });
-    for (const frac of [0.2, 0.25, 0.3, 0.4, 0.5]) {
+    // 本文を横に置く幅: 5% 刻み + 本文がちょうど収まる一番狭い幅 (画像の面積を最大にしやすい)
+    const fracs = [0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6];
+    for (let f = 0.1; f <= 0.7; f += 0.01) {
+      if (textHeight(body, area.w * f, bodySize) <= area.h) { fracs.push(f); break; }
+    }
+    for (const frac of fracs) {
       const bw = Math.round(area.w * frac);
       const iw = area.w - bw - TGAP;
       splits.push({ side: "left", body: { x: area.x, y: area.y, w: bw, h: area.h }, img: { x: area.x + bw + TGAP, y: area.y, w: iw, h: area.h }, penalty: 0 });
@@ -459,7 +544,7 @@ function candidates(p      )         {
     const moved = rects.map((r) => ({ x: r.x + dx, y: r.y + dy, w: r.w, h: r.h }));
     let penalty = sp.penalty;
     if (sp.side === "left" || sp.side === "right") {
-      const need = textHeight(bodyText, b.w, bodySize);
+      const need = textHeight(body, b.w, bodySize);
       penalty += need > area.h ? (need - area.h) / need : 0;
     }
     const name = { top: "本文上", bottom: "本文下", left: "本文左", right: "本文右" }[sp.side];
@@ -469,9 +554,10 @@ function candidates(p      )         {
 
   const aspects = p.images.map((im) => im.w / im.h);
   const areaSize = area.w * area.h;
+  const nat = natOf(p);
   const out         = [];
   for (const sp of splits) {
-    for (const a of arrangements(aspects, sp.img, areaSize)) {
+    for (const a of arrangements(aspects, sp.img, areaSize, nat)) {
       const f = fit(sp, a.rects);
       const label = [f.label, a.label].filter((s) => s).join(" + ");
       out.push({ label, title: titleR, bodies: f.body ? [{ rect: f.body, text: body }] : [], images: f.rects, score: a.score - f.penalty * 0.8 });
@@ -487,7 +573,10 @@ function candidates(p      )         {
 // ページは複数持てるが、画面には選択中の1ページだけを出す (上のタブで切り替え)
 let cur = 0;
 const isEmpty = (p      ) => !p.title.trim() && !p.body.trim() && !p.images.length;
-const newPage = ()       => ({ id: nextId++, title: "", body: "", images: [], choice: 0 });
+// 縮尺固定の on/off は最後に選んだものを新しいページの既定にする
+const FIX_KEY = "parcel.fixScale";
+const lastFix = () => { try { return localStorage.getItem(FIX_KEY) === "1"; } catch (e) { return false; } };
+const newPage = ()       => ({ id: nextId++, title: "", body: "", images: [], choice: 0, fixScale: lastFix() });
 
 function addPage() {
   pages.splice(cur + 1, 0, newPage());
@@ -554,6 +643,10 @@ function buildCard(p      , idx        )              {
     <textarea class="body" rows="4" placeholder="本文"></textarea>
     <div class="drop">
       <div class="thumbs"></div>
+      <div class="img-tools">
+        <label title="画像どうしの大きさの比を元のまま保つ"><input type="checkbox" data-a="fix">縮尺固定</label>
+        <button data-a="clear" title="このページの画像をすべて外す">全削除</button>
+      </div>
       <span class="drop-hint">＋ 画像</span>
       <input type="file" accept="image/*" multiple style="display:none">
     </div>
@@ -589,7 +682,7 @@ function buildCard(p      , idx        )              {
   // 画像の一覧は枠の中に出す。一覧のボタンを押したときはファイル選択を開かない
   drop.onclick = (e) => {
     const t = e.target               ;
-    if (t !== file && !t.closest(".thumb")) file.click();
+    if (t !== file && !t.closest(".thumb") && !t.closest(".img-tools")) file.click();
   };
   file.onchange = async () => { await addAndRefresh(Array.from(file.files || [])); file.value = ""; };
   drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
@@ -610,9 +703,15 @@ function buildCard(p      , idx        )              {
       const n = candidates(p).length;
       p.choice = (p.choice + (a === "next" ? 1 : n - 1)) % n;
       updatePreview(p, card);
-    } else if (a === "rm" || a === "left") {
+    } else if (a === "fix") {
+      p.fixScale = (el                    ).checked;
+      try { localStorage.setItem(FIX_KEY, p.fixScale ? "1" : "0"); } catch (err) { /* 保存できない環境 */ }
+      p.choice = 0;
+      updatePreview(p, card);
+    } else if (a === "rm" || a === "left" || a === "clear") {
       const k = Number(el.getAttribute("data-i"));
-      if (a === "rm") p.images.splice(k, 1);
+      if (a === "clear") p.images = [];
+      else if (a === "rm") p.images.splice(k, 1);
       else if (k > 0) p.images.splice(k - 1, 0, p.images.splice(k, 1)[0]);
       p.choice = 0;
       renderThumbs(p, card);
@@ -626,6 +725,9 @@ function buildCard(p      , idx        )              {
 }
 
 function renderThumbs(p      , card             ) {
+  const tools = card.querySelector(".img-tools")               ;
+  tools.hidden = !p.images.length;
+  (tools.querySelector("input")                    ).checked = !!p.fixScale;
   const box = card.querySelector(".thumbs")               ;
   box.innerHTML = "";
   p.images.forEach((im, i) => {
@@ -667,14 +769,14 @@ function drawPreview(p      , pv             , labelEl             ) {
   const padCss = (q     ) => [q.t, 0, q.b, q.l].map((v) => (v / W) * 100 + "cqw").join(" ");
   if (c.title) {
     const d = put(c.title, "t");
-    d.innerHTML = markupHtml(p.title);
+    d.innerHTML = markupHtml(p.title, W);
     d.style.fontSize = (titleSize / W) * 100 + "cqw";
     d.style.padding = padCss(TPAD);
   }
   c.bodies.forEach((b) => {
     const d = put(b.rect, "b");
     d.style.padding = padCss(BPAD);
-    d.innerHTML = markupHtml(b.text);
+    d.innerHTML = markupHtml(b.text, W);
     d.style.fontSize = (bodySize / W) * 100 + "cqw";
   });
   c.images.forEach((r, i) => {
@@ -708,6 +810,7 @@ async function loadImage(f      )               {
     i.src = dataUrl;
   });
   let w = el.naturalWidth || 800, h = el.naturalHeight || 600, url = dataUrl;
+  const nw = w;   // 縮小する前の幅 (縮尺固定に使う)
   const plain = f.type === "image/png" || f.type === "image/jpeg";
   // PNG/JPEG 以外は PNG に変換、大きすぎる画像は縮小
   if (!plain || Math.max(w, h) > MAX_PX) {
@@ -720,7 +823,7 @@ async function loadImage(f      )               {
     w = cv.width;
     h = cv.height;
   }
-  return { name: f.name || "貼り付け画像", dataUrl: url, w, h };
+  return { name: f.name || "貼り付け画像", dataUrl: url, w, h, nw };
 }
 
 // ===== PowerPoint への出力 =====
@@ -759,7 +862,10 @@ function addMarkedText(slide                  , text        , r      , size     
   styleText(shape, size, bold, font, name, pad);
   const tr = shape.textFrame.textRange;
   for (const run of runs) {
-    const e = emphasis(run.level), f = tr.getSubstring(run.start, run.length).font;
+    const f = tr.getSubstring(run.start, run.length).font;
+    if (run.size) f.size = run.size;
+    if (!run.level) continue;
+    const e = emphasis(run.level);
     if (e.bold) f.bold = true;
     if (e.italic) f.italic = true;
     if (e.underline) (f       ).underline = "Single";
@@ -854,18 +960,45 @@ async function generate(onlyCurrent         ) {
 // ===== PowerPoint から届く画像 (COM アドイン版のみ) =====
 // スライド上の写真・図形・グループを右クリック →「Parcel のページに追加」で、表示中のページの画像に加える。
 // office-bridge.js が受け取ったものを __parcelInbox にためて parcelOnEvent を呼ぶ。
-async function receiveImages(list                                  ) {
-  const files = list.map((it) => {
+// w / h: スライド上の大きさ (pt)。縮尺固定では、この大きさの比を保つ
+async function receiveImages(list                                                          ) {
+  const p = pages[cur];
+  for (const it of list) {
     const bin = atob(it.data), a = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
-    return new File([a], it.name || "スライドの画像", { type: "image/png" });
-  });
-  await addFiles(pages[cur], files);
+    const img = await loadImage(new File([a], it.name || "スライドの画像", { type: "image/png" }));
+    if (it.w > 0) img.nw = (it.w * 4) / 3;
+    p.images.push(img);
+  }
+  p.choice = 0;
   renderPages();
-  setStatus(`✓ 画像 ${files.length}`);
+  setStatus(`✓ 画像 ${list.length}`);
 }
 const w = window       ;
 w.parcelOnEvent = (m     ) => { if (m && m.event === "addImages") receiveImages(m.images || []).catch(showError); };
 if (Array.isArray(w.__parcelInbox)) while (w.__parcelInbox.length) w.parcelOnEvent(w.__parcelInbox.shift());
+
+// ===== リボンの表示 (COM アドイン版のみ) =====
+// チェックを外したタブ・［ホーム］のグループを PowerPoint のリボンから隠す。設定はアドイン側に保存される
+                                                                                    
+const host = w.parcelHost;
+async function renderRibbon() {
+  const list           = await host.call({ op: "uiList" });
+  const sec = (kind        , head        ) => {
+    const items = list.filter((i) => i.kind === kind);
+    return items.length ? `<div class="rb-head">${head}</div><div class="rb-grid">` +
+      items.map((i) => `<label class="rb"><input type="checkbox" data-id="${i.id}"${i.hidden ? "" : " checked"}>${escapeHtml(i.label)}</label>`).join("") + "</div>" : "";
+  };
+  $("ribbon-list").innerHTML = sec("tab", "タブ") + sec("group", "ホーム");
+}
+if (host) {
+  $("ribbon-panel").hidden = false;
+  renderRibbon().catch(showError);
+  $("ribbon-list").onchange = () => {
+    const ids = Array.from($("ribbon-list").querySelectorAll("input:not(:checked)")).map((e     ) => e.getAttribute("data-id"));
+    host.call({ op: "uiSetHidden", ids }).catch(showError);
+  };
+  $("ribbon-all").onclick = () => host.call({ op: "uiSetHidden", ids: [] }).then(renderRibbon).catch(showError);
+}
 addPage();
 });

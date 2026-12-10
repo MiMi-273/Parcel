@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Parcel</title>
   <link rel="icon" href="assets/icon-32.png">
-  <link rel="stylesheet" href="taskpane.css?v=3a01f625">
+  <link rel="stylesheet" href="taskpane.css?v=918f029a">
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
 </head>
 <body>
@@ -73,12 +73,21 @@
     <table class="syntax">
       <tr><td><code>{文字}</code></td><td><span class="em1">強調1</span></td></tr>
       <tr><td><code>{{文字}}</code></td><td><span class="em2">強調2</span></td></tr>
+      <tr><td><code>{文字,10}</code></td><td>10 pt</td></tr>
+      <tr><td><code>{{文字,10}}</code></td><td><span class="em1">強調1</span> 10 pt</td></tr>
+      <tr><td><code>{{{文字,10}}}</code></td><td><span class="em2">強調2</span> 10 pt</td></tr>
       <tr><td><code>- </code> <code>・</code></td><td>行頭記号</td></tr>
       <tr><td><code>1. </code></td><td>段落番号</td></tr>
       <tr><td><code>Tab</code> / 全角空白</td><td>1段下げ</td></tr>
       <tr><td><code>{}</code> だけの行</td><td>画像の位置</td></tr>
       <tr><td>図を右クリック</td><td>画像に追加</td></tr>
     </table>
+  </details>
+
+  <details class="panel" id="ribbon-panel" hidden>
+    <summary>リボン</summary>
+    <div id="ribbon-list"></div>
+    <button id="ribbon-all" class="small">すべて表示</button>
   </details>
 
   <nav class="pagebar">
@@ -101,6 +110,6 @@
     </div>
   </footer>
 </main>
-<script src="taskpane.js?v=3a01f625"></script>
+<script src="taskpane.js?v=918f029a"></script>
 </body>
 </html>

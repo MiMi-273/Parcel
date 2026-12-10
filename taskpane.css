@@ -27,6 +27,12 @@ main {
 .grid tr th:first-child { width: 4.2em; }
 .grid td { padding: 0 2px 4px 0; }
 .grid input { padding: 4px 5px; }
+.rb-head { color: var(--sub); font-size: 11px; margin: 4px 0; }
+.rb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 2px 8px; margin-bottom: 8px; }
+.rb { display: flex; align-items: center; gap: 6px; min-height: 26px; cursor: pointer; }
+.rb input { width: 16px; height: 16px; min-height: 0; margin: 0; padding: 0; accent-color: var(--ink); }
+button.small { background: #fff; border: 1px solid var(--line); color: var(--ink); padding: 0 10px; min-height: 28px; font-size: 11px; margin-bottom: 10px; }
+button.small:hover { border-color: var(--ink); }
 .grid.emph td { vertical-align: middle; }
 .grid.emph td:last-child { display: flex; align-items: center; gap: 4px; }
 .grid input[type=checkbox] { width: 18px; height: 18px; min-height: 0; margin: 0; padding: 0; accent-color: var(--ink); }
@@ -78,6 +84,11 @@ button.ghost:hover:not(:disabled) { background: var(--soft); }
 .drop:hover, .drop.over { border-color: var(--ink); color: var(--ink); background: var(--soft); }
 .thumbs { display: flex; flex-wrap: wrap; gap: 4px; }
 .thumbs:empty { display: none; }
+.img-tools { display: flex; justify-content: space-between; align-items: center; gap: 8px; cursor: default; }
+.img-tools label { display: flex; align-items: center; gap: 6px; color: var(--ink); cursor: pointer; }
+.img-tools input { width: 16px; height: 16px; min-height: 0; margin: 0; padding: 0; accent-color: var(--ink); }
+.img-tools button { background: #fff; border: 1px solid var(--line); color: var(--ink); padding: 0 10px; min-height: 28px; font-size: 11px; }
+.img-tools button:hover { background: var(--ink); color: #fff; }
 .thumb { width: 72px; height: 54px; background: #fff center / contain no-repeat; border: 1px solid var(--line); position: relative; cursor: default; }
 .thumb button { position: absolute; top: 0; min-height: 0; width: 24px; height: 24px; background: rgba(255,255,255,0.9); border: none; font-size: 14px; padding: 0; line-height: 24px; color: var(--ink); }
 .thumb button:hover { background: var(--ink); color: #fff; }
